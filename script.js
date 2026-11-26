@@ -1,6 +1,6 @@
 document.getElementById('year').textContent = new Date().getFullYear();
 // Add your TikTok profile URL below, e.g. https://www.tiktok.com/@yourusername
-const tiktokProfile = '';
+const tiktokProfile = 'https://www.tiktok.com/@omerflasaniaking';
 ['subscribeLink','aboutFollow'].forEach(id => {
   const link = document.getElementById(id);
   if (tiktokProfile) link.href = tiktokProfile;
