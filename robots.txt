@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://omerflasania1-king.github.io/Omer-F-Lasania-website/sitemap.xml
