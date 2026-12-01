@@ -26,10 +26,16 @@ cards.forEach(async (card) => {
     const response = await fetch(endpoint);
     if (!response.ok) throw new Error("TikTok preview unavailable");
     const data = await response.json();
+    // TikTok's current oEmbed response commonly returns an iframe URL or
+    // embed_product_id rather than a [data-video-id] element.
     const parser = new DOMParser();
     const doc = parser.parseFromString(data.html || "", "text/html");
-    const embed = doc.querySelector("[data-video-id]");
-    const videoId = embed && embed.getAttribute("data-video-id");
+    const playerFrame = doc.querySelector('iframe[src*="/player/v1/"]');
+    const playerMatch = playerFrame && playerFrame.getAttribute("src").match(/\\/player\\/v1\\/(\\d+)/);
+    const blockquote = doc.querySelector("[data-video-id]");
+    const videoId = data.embed_product_id ||
+      (playerMatch && playerMatch[1]) ||
+      (blockquote && blockquote.getAttribute("data-video-id"));
     if (data.thumbnail_url) {
       thumb.style.backgroundImage = "linear-gradient(#0002,#0005),url('" + data.thumbnail_url + "')";
       thumb.style.backgroundSize = "cover";
