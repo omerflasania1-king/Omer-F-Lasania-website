@@ -1,11 +1,9 @@
-// Omer F Lasania - Website JavaScript
+// Omer F Lasania - video gallery
 "use strict";
 
-// Footer year
 const yearElement = document.getElementById("year");
 if (yearElement) yearElement.textContent = new Date().getFullYear();
 
-// TikTok profile links
 const tiktokProfile = "https://www.tiktok.com/@omerflasaniaking";
 ["subscribeLink", "aboutFollow"].forEach((id) => {
   const link = document.getElementById(id);
@@ -15,12 +13,61 @@ const tiktokProfile = "https://www.tiktok.com/@omerflasaniaking";
   link.rel = "noopener noreferrer";
 });
 
+// Resolve each supplied TikTok share link through TikTok's public oEmbed
+// endpoint. When TikTok returns a video ID, show its real thumbnail and
+// load the official TikTok player when the visitor presses Play.
+const cards = Array.from(document.querySelectorAll(".video-card"));
+cards.forEach(async (card) => {
+  const thumb = card.querySelector(".thumb");
+  if (!thumb) return;
+  const shareUrl = thumb.href;
+  try {
+    const endpoint = "https://www.tiktok.com/oembed?url=" + encodeURIComponent(shareUrl);
+    const response = await fetch(endpoint);
+    if (!response.ok) throw new Error("TikTok preview unavailable");
+    const data = await response.json();
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(data.html || "", "text/html");
+    const embed = doc.querySelector("[data-video-id]");
+    const videoId = embed && embed.getAttribute("data-video-id");
+    if (data.thumbnail_url) {
+      thumb.style.backgroundImage = "linear-gradient(#0002,#0005),url('" + data.thumbnail_url + "')";
+      thumb.style.backgroundSize = "cover";
+      thumb.style.backgroundPosition = "center";
+      thumb.classList.add("has-thumbnail");
+    }
+    if (videoId) {
+      thumb.dataset.videoId = videoId;
+      thumb.setAttribute("aria-label", "Play TikTok video");
+    }
+  } catch (error) {
+    // Keep the original TikTok link as a reliable fallback.
+  }
+});
+
+document.addEventListener("click", (event) => {
+  const thumb = event.target.closest(".thumb[data-video-id]");
+  if (!thumb) return;
+  event.preventDefault();
+  if (thumb.querySelector("iframe")) return;
+  const videoId = thumb.dataset.videoId;
+  const frame = document.createElement("iframe");
+  frame.src = "https://www.tiktok.com/player/v1/" + encodeURIComponent(videoId) + "?autoplay=1&loop=0";
+  frame.title = "TikTok video player";
+  frame.allow = "autoplay; fullscreen; encrypted-media; picture-in-picture";
+  frame.allowFullscreen = true;
+  frame.loading = "lazy";
+  frame.referrerPolicy = "strict-origin-when-cross-origin";
+  frame.style.cssText = "position:absolute;inset:0;width:100%;height:100%;border:0;background:#000";
+  thumb.replaceChildren(frame);
+  thumb.style.background = "#000";
+});
+
 // Search, category filters, visible count, and empty state
 const videoGrid = document.getElementById("videoGrid");
 const filters = document.getElementById("filters");
-
 if (videoGrid && filters) {
-  const cards = Array.from(videoGrid.querySelectorAll(".video-card"));
+  const allCards = Array.from(videoGrid.querySelectorAll(".video-card"));
   const searchBox = document.createElement("input");
   searchBox.type = "search";
   searchBox.id = "videoSearch";
@@ -42,27 +89,20 @@ if (videoGrid && filters) {
   videoGrid.insertAdjacentElement("afterend", empty);
 
   let activeFilter = "all";
-
   function updateVideos() {
     const query = searchBox.value.toLocaleLowerCase().trim();
     let visible = 0;
-
-    cards.forEach((card) => {
+    allCards.forEach((card) => {
       const category = card.dataset.category || "";
-      const text = card.textContent.toLocaleLowerCase();
-      const categoryMatch = activeFilter === "all" || category === activeFilter;
-      const searchMatch = !query || text.includes(query);
-      const show = categoryMatch && searchMatch;
-      card.hidden = !show;
-      if (show) visible += 1;
+      const matches = (activeFilter === "all" || category === activeFilter) &&
+        (!query || card.textContent.toLocaleLowerCase().includes(query));
+      card.hidden = !matches;
+      if (matches) visible++;
     });
-
     status.textContent = visible + (visible === 1 ? " video" : " videos") + " shown";
     empty.hidden = visible !== 0;
   }
-
   searchBox.addEventListener("input", updateVideos);
-
   filters.querySelectorAll("button").forEach((button) => {
     button.setAttribute("aria-pressed", button.classList.contains("active") ? "true" : "false");
     button.addEventListener("click", () => {
@@ -76,6 +116,5 @@ if (videoGrid && filters) {
       updateVideos();
     });
   });
-
   updateVideos();
 }
